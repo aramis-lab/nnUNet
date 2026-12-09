@@ -1,7 +1,7 @@
 from nnunetv2.training.nnUNetTrainer.nnUNetTrainer import nnUNetTrainer
 
 
-class nnUNetTrainerLr1e_3(nnUNetTrainer):
+class nnUNetTrainer_100epochs_Lr1e_3(nnUNetTrainer):
     def __init__(
         self,
         plans,
@@ -12,3 +12,4 @@ class nnUNetTrainerLr1e_3(nnUNetTrainer):
     ):
         super().__init__(plans, configuration, fold, dataset_json, device)
         self.initial_lr = 1e-3
+        self.num_epochs = 100
