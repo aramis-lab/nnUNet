@@ -84,3 +84,11 @@ class nnUNetTrainerAdam1en4_50epochs(nnUNetTrainerAdam):
         super().__init__(plans, configuration, fold, dataset_json, device)
         self.initial_lr = 1e-4
         self.num_epochs = 50
+
+class nnUNetTrainerAdam1en3_50epochs(nnUNetTrainerAdam):
+    def __init__(
+        self, plans: dict, configuration: str, fold: int, dataset_json: dict, device
+    ):
+        super().__init__(plans, configuration, fold, dataset_json, device)
+        self.initial_lr = 1e-3
+        self.num_epochs = 50
