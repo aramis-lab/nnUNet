@@ -1,4 +1,5 @@
 from nnunetv2.training.nnUNetTrainer.nnUNetTrainer import nnUNetTrainer
+from nnunetv2.training.nnUNetTrainer.variants.freeze import nnUNetTrainer_freeze_encoder
 from nnunetv2.training.nnUNetTrainer.variants.lr_schedule.nnUNetTrainer_warmup import (
     nnUNetTrainer_warmup,
 )
@@ -58,3 +59,16 @@ class nnUNetTrainer_warmup_50epochs(nnUNetTrainer_warmup):
         super().__init__(plans, configuration, fold, dataset_json, device)
         self.num_epochs = 50
         self.warmup_duration_whole_net = 5
+
+
+class nnUNetTrainer_freeze_encoder_50epochs(nnUNetTrainer_freeze_encoder):
+    def __init__(
+        self,
+        plans,
+        configuration,
+        fold,
+        dataset_json,
+        device,
+    ):
+        super().__init__(plans, configuration, fold, dataset_json, device)
+        self.num_epochs = 50
