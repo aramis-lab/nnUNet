@@ -145,6 +145,16 @@ class nnUNet_sawtooth_10epochs(nnUNet_sawtooth):
         self.warmup_duration_whole_net = 3
         self.num_epochs = 10
 
+class nnUNet_sawtooth_10epochs_1en3(nnUNet_sawtooth):
+    def __init__(
+        self, plans: dict, configuration: str, fold: int, dataset_json: dict, device
+    ):
+        super().__init__(plans, configuration, fold, dataset_json, device)
+        self.decoder_phase_duration = 3
+        self.warmup_duration_whole_net = 3
+        self.num_epochs = 10
+        self.initial_lr = 1e-3
+
 class nnUNet_valley_10epochs(nnUNet_valley):
     def __init__(
         self, plans: dict, configuration: str, fold: int, dataset_json: dict, device
@@ -153,3 +163,13 @@ class nnUNet_valley_10epochs(nnUNet_valley):
         self.decoder_phase_duration = 3
         self.warmup_duration_whole_net = 3
         self.num_epochs = 10
+
+class nnUNet_valley_10epochs_1en3(nnUNet_valley):
+    def __init__(
+        self, plans: dict, configuration: str, fold: int, dataset_json: dict, device
+    ):
+        super().__init__(plans, configuration, fold, dataset_json, device)
+        self.decoder_phase_duration = 3
+        self.warmup_duration_whole_net = 3
+        self.num_epochs = 10
+        self.initial_lr = 1e-3

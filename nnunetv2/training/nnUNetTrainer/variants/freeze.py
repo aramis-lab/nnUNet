@@ -1,18 +1,17 @@
-import torch
-
-from nnunetv2.training.nnUNetTrainer.nnUNetTrainer import nnUNetTrainer
 from typing import Union
 
 import torch
 from torch._dynamo import OptimizedModule
-from nnunetv2.training.nnUNetTrainer.variants.lr_schedule.nnUNetTrainer_warmup import (
-    nnUNetTrainer_warmup,
-)
-from nnunetv2.training.lr_scheduler.warmup import Lin_incr_LRScheduler, PolyLRScheduler_offset, Lin_incr_offset_LRScheduler
-from nnunetv2.training.nnUNetTrainer.nnUNetTrainer import nnUNetTrainer
 from torch.nn.parallel import DistributedDataParallel as DDP
 
+from nnunetv2.training.lr_scheduler.warmup import (
+    Lin_incr_LRScheduler,
+    Lin_incr_offset_LRScheduler,
+    PolyLRScheduler_offset,
+)
+from nnunetv2.training.nnUNetTrainer.nnUNetTrainer import nnUNetTrainer
 from nnunetv2.utilities.helpers import empty_cache
+
 
 class nnUNetTrainer_freeze_encoder(nnUNetTrainer):
     def __init__(
@@ -23,14 +22,14 @@ class nnUNetTrainer_freeze_encoder(nnUNetTrainer):
         self.frozen = set()
 
     def freeze(self):
-        self.print_to_log_file(f"Freezing at epoch {self.current_epoch}")
+        self.print_to_log_file(f"Freezing")
         for name, param in self.network.named_parameters():
             if self.to_freeze in name:
                 param.requires_grad = False
                 self.frozen.add(name)
 
     def unfreeze(self):
-        self.print_to_log_file(f"Unfreezing at epoch {self.current_epoch}")
+        self.print_to_log_file(f"Unfreezing")
         for name, param in self.network.named_parameters():
             if name in self.frozen:
                 param.requires_grad = True
@@ -38,6 +37,7 @@ class nnUNetTrainer_freeze_encoder(nnUNetTrainer):
     def configure_optimizers(self):
         self.freeze()
         return super().configure_optimizers()
+
 
 class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
     def __init__(
@@ -56,7 +56,9 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
 
     def on_train_epoch_start(self):
         if self.current_epoch == 0:
-            self.optimizer, self.lr_scheduler = self.configure_optimizers("warmup_decoder")
+            self.optimizer, self.lr_scheduler = self.configure_optimizers(
+                "warmup_decoder"
+            )
         elif self.current_epoch == self.decoder_phase_duration:
             self.optimizer, self.lr_scheduler = self.configure_optimizers("warmup_all")
         elif self.current_epoch == self.total_warmup_duration:
@@ -79,10 +81,21 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
             self.unfreeze()
             self.print_to_log_file("train whole net, warmup")
             optimizer = torch.optim.SGD(
-                params, self.initial_lr, weight_decay=self.weight_decay, momentum=0.99, nesterov=True
+                params,
+                self.initial_lr,
+                weight_decay=self.weight_decay,
+                momentum=0.99,
+                nesterov=True,
             )
-            lr_scheduler = Lin_incr_offset_LRScheduler(optimizer, self.initial_lr, self.warmup_duration_whole_net, self.decoder_phase_duration)
-            self.print_to_log_file(f"Initialized warmup_all optimizer and lr_scheduler at epoch {self.current_epoch}")
+            lr_scheduler = Lin_incr_offset_LRScheduler(
+                optimizer,
+                self.initial_lr,
+                self.warmup_duration_whole_net,
+                self.decoder_phase_duration,
+            )
+            self.print_to_log_file(
+                f"Initialized warmup_all optimizer and lr_scheduler at epoch {self.current_epoch}"
+            )
         else:
             self.print_to_log_file("train whole net, default schedule")
             if self.training_stage == "warmup_all":
@@ -91,12 +104,18 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
                 optimizer = self.optimizer
             else:
                 optimizer = torch.optim.SGD(
-                    params, self.initial_lr, weight_decay=self.weight_decay, momentum=0.99, nesterov=True
+                    params,
+                    self.initial_lr,
+                    weight_decay=self.weight_decay,
+                    momentum=0.99,
+                    nesterov=True,
                 )
             lr_scheduler = PolyLRScheduler_offset(
                 optimizer, self.initial_lr, self.num_epochs, self.total_warmup_duration
             )
-            self.print_to_log_file(f"Initialized train optimizer and lr_scheduler at epoch {self.current_epoch}")
+            self.print_to_log_file(
+                f"Initialized train optimizer and lr_scheduler at epoch {self.current_epoch}"
+            )
         self.training_stage = stage
         empty_cache(self.device)
         return optimizer, lr_scheduler
@@ -105,13 +124,20 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
         self.freeze()
         self.print_to_log_file("train only decoder")
         optimizer = torch.optim.SGD(
-            params, self.initial_lr, weight_decay=self.weight_decay, momentum=0.99, nesterov=True
+            params,
+            self.initial_lr,
+            weight_decay=self.weight_decay,
+            momentum=0.99,
+            nesterov=True,
         )
-        lr_scheduler = Lin_incr_LRScheduler(optimizer, self.initial_lr, self.decoder_phase_duration)
-        self.print_to_log_file(f"Initialized warmup_decoder optimizer and lr_scheduler at epoch {self.current_epoch}")
+        lr_scheduler = Lin_incr_LRScheduler(
+            optimizer, self.initial_lr, self.decoder_phase_duration
+        )
+        self.print_to_log_file(
+            f"Initialized warmup_decoder optimizer and lr_scheduler at epoch {self.current_epoch}"
+        )
 
         return optimizer, lr_scheduler
-
 
     def load_checkpoint(self, filename_or_checkpoint: Union[dict, str]) -> None:
         """
@@ -122,13 +148,17 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
             self.initialize()
 
         if isinstance(filename_or_checkpoint, str):
-            checkpoint = torch.load(filename_or_checkpoint, map_location=self.device, weights_only=False)
+            checkpoint = torch.load(
+                filename_or_checkpoint, map_location=self.device, weights_only=False
+            )
         # if state dict comes from nn.DataParallel but we use non-parallel model here then the state dict keys do not
         # match. Use heuristic to make it match
         new_state_dict = {}
         for k, value in checkpoint["network_weights"].items():
             key = k
-            if key not in self.network.state_dict().keys() and key.startswith("module."):
+            if key not in self.network.state_dict().keys() and key.startswith(
+                "module."
+            ):
                 key = key[7:]
             new_state_dict[key] = value
 
@@ -157,7 +187,9 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
         # it's fine to do this every time we load because configure_optimizers will be a no-op if the correct optimizer
         # and lr scheduler are already set up
         if self.current_epoch < self.decoder_phase_duration:
-            self.optimizer, self.lr_scheduler = self.configure_optimizers("warmup_decoder")
+            self.optimizer, self.lr_scheduler = self.configure_optimizers(
+                "warmup_decoder"
+            )
         elif self.current_epoch < self.total_warmup_duration:
             self.optimizer, self.lr_scheduler = self.configure_optimizers("warmup_all")
         else:
@@ -168,17 +200,27 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
             if checkpoint["grad_scaler_state"] is not None:
                 self.grad_scaler.load_state_dict(checkpoint["grad_scaler_state"])
 
+
 class nnUNet_valley(nnUNet_sawtooth):
     def _configure_encoder_phase(self, params):
         self.freeze()
         self.print_to_log_file("train only decoder")
         optimizer = torch.optim.SGD(
-            params, self.initial_lr, weight_decay=self.weight_decay, momentum=0.99, nesterov=True
+            params,
+            self.initial_lr,
+            weight_decay=self.weight_decay,
+            momentum=0.99,
+            nesterov=True,
         )
-        lr_scheduler = Lin_decr_LRScheduler(optimizer, self.initial_lr, self.decoder_phase_duration)
-        self.print_to_log_file(f"Initialized warmup_decoder optimizer and lr_scheduler at epoch {self.current_epoch}")
+        lr_scheduler = Lin_decr_LRScheduler(
+            optimizer, self.initial_lr, self.decoder_phase_duration
+        )
+        self.print_to_log_file(
+            f"Initialized warmup_decoder optimizer and lr_scheduler at epoch {self.current_epoch}"
+        )
 
         return optimizer, lr_scheduler
+
 
 class Lin_decr_LRScheduler(Lin_incr_LRScheduler):
     def step(self, current_step=None):
