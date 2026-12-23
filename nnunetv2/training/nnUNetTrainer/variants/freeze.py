@@ -23,24 +23,17 @@ class nnUNetTrainer_freeze_encoder(nnUNetTrainer):
         self.frozen = set()
 
     def freeze(self):
-        print(f"Freezing at epoch {self.current_epoch}")
+        self.print_to_log_file(f"Freezing at epoch {self.current_epoch}")
         for name, param in self.network.named_parameters():
             if self.to_freeze in name:
                 param.requires_grad = False
                 self.frozen.add(name)
 
-        # print to check if the model is frozen
-        for name, param in self.network.named_parameters():
-            print(name, param.requires_grad)
-
     def unfreeze(self):
-        print(f"Unfreezing at epoch {self.current_epoch}")
+        self.print_to_log_file(f"Unfreezing at epoch {self.current_epoch}")
         for name, param in self.network.named_parameters():
             if name in self.frozen:
                 param.requires_grad = True
-
-        for name, param in self.network.named_parameters():
-            print(name, param.requires_grad)
 
     def configure_optimizers(self):
         self.freeze()
