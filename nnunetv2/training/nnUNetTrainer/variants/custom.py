@@ -88,6 +88,18 @@ class nnUNetTrainer_freeze_encoder_50epochs(nnUNetTrainer_freeze_encoder):
         super().__init__(plans, configuration, fold, dataset_json, device)
         self.num_epochs = 50
 
+class nnUNetTrainer_freeze_encoder_10epochs(nnUNetTrainer_freeze_encoder):
+    def __init__(
+        self,
+        plans,
+        configuration,
+        fold,
+        dataset_json,
+        device,
+    ):
+        super().__init__(plans, configuration, fold, dataset_json, device)
+        self.num_epochs = 10
+
 class nnUNetTrainer_freeze_encoder_100epochs(nnUNetTrainer_freeze_encoder):
     def __init__(
         self,
