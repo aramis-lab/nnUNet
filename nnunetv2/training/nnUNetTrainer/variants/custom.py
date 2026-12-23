@@ -1,5 +1,5 @@
 from nnunetv2.training.nnUNetTrainer.nnUNetTrainer import nnUNetTrainer
-from nnunetv2.training.nnUNetTrainer.variants.freeze import nnUNetTrainer_freeze_encoder
+from nnunetv2.training.nnUNetTrainer.variants.freeze import nnUNetTrainer_freeze_encoder, nnUNet_sawtooth, nnUNet_valley
 from nnunetv2.training.nnUNetTrainer.variants.lr_schedule.nnUNetTrainer_warmup import (
     nnUNetTrainer_warmup,
 )
@@ -123,3 +123,21 @@ class nnUNetTrainerAdam1en3_100epochs(nnUNetTrainerAdam):
         super().__init__(plans, configuration, fold, dataset_json, device)
         self.initial_lr = 1e-3
         self.num_epochs = 100
+
+class nnUNet_sawtooth_10epochs(nnUNet_sawtooth):
+    def __init__(
+        self, plans: dict, configuration: str, fold: int, dataset_json: dict, device
+    ):
+        super().__init__(plans, configuration, fold, dataset_json, device)
+        self.decoder_phase_duration = 3
+        self.warmup_duration_whole_net = 3
+        self.num_epochs = 10
+
+class nnUNet_valley_10epochs(nnUNet_valley):
+    def __init__(
+        self, plans: dict, configuration: str, fold: int, dataset_json: dict, device
+    ):
+        super().__init__(plans, configuration, fold, dataset_json, device)
+        self.decoder_phase_duration = 3
+        self.warmup_duration_whole_net = 3
+        self.num_epochs = 10
