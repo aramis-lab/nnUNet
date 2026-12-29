@@ -64,6 +64,8 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
         elif self.current_epoch == self.total_warmup_duration:
             self.optimizer, self.lr_scheduler = self.configure_optimizers("train")
 
+        super().on_train_epoch_start()
+
     def configure_optimizers(self, stage: str = "warmup_all"):
         assert stage in ["warmup_decoder", "warmup_all", "train"]
 
