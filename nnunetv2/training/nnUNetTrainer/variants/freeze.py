@@ -82,13 +82,7 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
         elif stage == "warmup_all":
             self.unfreeze()
             self.print_to_log_file("train whole net, warmup")
-            optimizer = torch.optim.SGD(
-                params,
-                self.initial_lr,
-                weight_decay=self.weight_decay,
-                momentum=0.99,
-                nesterov=True,
-            )
+            optimizer = self._get_optimizer(params)
             lr_scheduler = Lin_incr_offset_LRScheduler(
                 optimizer,
                 self.initial_lr,
@@ -105,13 +99,7 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
                 # the accumulated momentum terms which already point in a useful driection
                 optimizer = self.optimizer
             else:
-                optimizer = torch.optim.SGD(
-                    params,
-                    self.initial_lr,
-                    weight_decay=self.weight_decay,
-                    momentum=0.99,
-                    nesterov=True,
-                )
+                optimizer = self._get_optimizer(params)
             lr_scheduler = PolyLRScheduler_offset(
                 optimizer, self.initial_lr, self.num_epochs, self.total_warmup_duration
             )
@@ -125,13 +113,7 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
     def _configure_encoder_phase(self, params):
         self.freeze()
         self.print_to_log_file("train only decoder")
-        optimizer = torch.optim.SGD(
-            params,
-            self.initial_lr,
-            weight_decay=self.weight_decay,
-            momentum=0.99,
-            nesterov=True,
-        )
+        optimizer = self._get_optimizer(params)
         lr_scheduler = Lin_incr_LRScheduler(
             optimizer, self.initial_lr, self.decoder_phase_duration
         )
@@ -140,6 +122,15 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
         )
 
         return optimizer, lr_scheduler
+
+    def _get_optimizer(self, params):
+        return torch.optim.SGD(
+            params,
+            self.initial_lr,
+            weight_decay=self.weight_decay,
+            momentum=0.99,
+            nesterov=True,
+        )
 
     def load_checkpoint(self, filename_or_checkpoint: Union[dict, str]) -> None:
         """
@@ -203,17 +194,21 @@ class nnUNet_sawtooth(nnUNetTrainer_freeze_encoder):
                 self.grad_scaler.load_state_dict(checkpoint["grad_scaler_state"])
 
 
+class nnUNetTrainerAdam_sawtooth(nnUNet_sawtooth):
+    def _get_optimizer(self, params):
+        return torch.optim.AdamW(
+            params,
+            lr=self.initial_lr,
+            weight_decay=self.weight_decay,
+            amsgrad=True,
+        )
+
+
 class nnUNet_valley(nnUNet_sawtooth):
     def _configure_encoder_phase(self, params):
         self.freeze()
         self.print_to_log_file("train only decoder")
-        optimizer = torch.optim.SGD(
-            params,
-            self.initial_lr,
-            weight_decay=self.weight_decay,
-            momentum=0.99,
-            nesterov=True,
-        )
+        optimizer = self._get_optimizer(params)
         lr_scheduler = Lin_decr_LRScheduler(
             optimizer, self.initial_lr, self.decoder_phase_duration
         )

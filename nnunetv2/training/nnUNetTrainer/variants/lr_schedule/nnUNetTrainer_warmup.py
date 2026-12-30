@@ -2,11 +2,13 @@ from typing import Union
 
 import torch
 from torch._dynamo import OptimizedModule
-
-from nnunetv2.training.lr_scheduler.warmup import Lin_incr_LRScheduler, PolyLRScheduler_offset
-from nnunetv2.training.nnUNetTrainer.nnUNetTrainer import nnUNetTrainer
 from torch.nn.parallel import DistributedDataParallel as DDP
 
+from nnunetv2.training.lr_scheduler.warmup import (
+    Lin_incr_LRScheduler,
+    PolyLRScheduler_offset,
+)
+from nnunetv2.training.nnUNetTrainer.nnUNetTrainer import nnUNetTrainer
 from nnunetv2.utilities.helpers import empty_cache
 
 
@@ -43,11 +45,13 @@ class nnUNetTrainer_warmup(nnUNetTrainer):
 
         if stage == "warmup_all":
             self.print_to_log_file("train whole net, warmup")
-            optimizer = torch.optim.SGD(
-                params, self.initial_lr, weight_decay=self.weight_decay, momentum=0.99, nesterov=True
+            optimizer = self._get_optimizer(params)
+            lr_scheduler = Lin_incr_LRScheduler(
+                optimizer, self.initial_lr, self.warmup_duration_whole_net
             )
-            lr_scheduler = Lin_incr_LRScheduler(optimizer, self.initial_lr, self.warmup_duration_whole_net)
-            self.print_to_log_file(f"Initialized warmup_all optimizer and lr_scheduler at epoch {self.current_epoch}")
+            self.print_to_log_file(
+                f"Initialized warmup_all optimizer and lr_scheduler at epoch {self.current_epoch}"
+            )
         else:
             self.print_to_log_file("train whole net, default schedule")
             if self.training_stage == "warmup_all":
@@ -55,13 +59,16 @@ class nnUNetTrainer_warmup(nnUNetTrainer):
                 # the accumulated momentum terms which already point in a useful driection
                 optimizer = self.optimizer
             else:
-                optimizer = torch.optim.SGD(
-                    params, self.initial_lr, weight_decay=self.weight_decay, momentum=0.99, nesterov=True
-                )
+                optimizer = self._get_optimizer(params)
             lr_scheduler = PolyLRScheduler_offset(
-                optimizer, self.initial_lr, self.num_epochs, self.warmup_duration_whole_net
+                optimizer,
+                self.initial_lr,
+                self.num_epochs,
+                self.warmup_duration_whole_net,
             )
-            self.print_to_log_file(f"Initialized train optimizer and lr_scheduler at epoch {self.current_epoch}")
+            self.print_to_log_file(
+                f"Initialized train optimizer and lr_scheduler at epoch {self.current_epoch}"
+            )
         self.training_stage = stage
         empty_cache(self.device)
         return optimizer, lr_scheduler
@@ -73,6 +80,15 @@ class nnUNetTrainer_warmup(nnUNetTrainer):
             self.optimizer, self.lr_scheduler = self.configure_optimizers("train")
 
         super().on_train_epoch_start()
+
+    def _get_optimizer(self, params):
+        return torch.optim.SGD(
+            params,
+            self.initial_lr,
+            weight_decay=self.weight_decay,
+            momentum=0.99,
+            nesterov=True,
+        )
 
     def load_checkpoint(self, filename_or_checkpoint: Union[dict, str]) -> None:
         """
@@ -89,7 +105,9 @@ class nnUNetTrainer_warmup(nnUNetTrainer):
         new_state_dict = {}
         for k, value in checkpoint["network_weights"].items():
             key = k
-            if key not in self.network.state_dict().keys() and key.startswith("module."):
+            if key not in self.network.state_dict().keys() and key.startswith(
+                "module."
+            ):
                 key = key[7:]
             new_state_dict[key] = value
 
@@ -126,3 +144,13 @@ class nnUNetTrainer_warmup(nnUNetTrainer):
         if self.grad_scaler is not None:
             if checkpoint["grad_scaler_state"] is not None:
                 self.grad_scaler.load_state_dict(checkpoint["grad_scaler_state"])
+
+
+class nnUNetTrainerAdam_warmup(nnUNetTrainer_warmup):
+    def _get_optimizer(self, params):
+        return torch.optim.AdamW(
+            params,
+            lr=self.initial_lr,
+            weight_decay=self.weight_decay,
+            amsgrad=True,
+        )
